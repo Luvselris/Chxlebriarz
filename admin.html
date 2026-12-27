@@ -155,6 +155,37 @@
 
     .btn-logout { background: #fff4f8; color: #6b505a; box-shadow: none; margin-top: 8px; }
     .badge-status { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 12px; }
+
+    .review-manage-section {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1.5px dashed var(--border);
+    }
+
+    .review-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fffdfd;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .del-review-btn {
+      border: none;
+      background: #ffe0e9;
+      color: #c23b68;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -250,6 +281,14 @@
     <button type="button" class="btn-submit" id="saveBtn" onclick="saveSettings()">บันทึกและเผยแพร่ทันที</button>
     <button type="button" class="btn-submit btn-logout" onclick="logout()">ออกจากระบบ</button>
     <div class="badge-status" id="statusMessage">สถานะ: พร้อมใช้งาน</div>
+
+    <!-- ส่วนจัดการ/ลบรีวิวลูกค้า -->
+    <div class="review-manage-section">
+      <label style="color: #d45582; font-size: 15px; margin-bottom: 10px;">จัดการ / ลบรีวิวลูกค้า</label>
+      <div id="adminReviewsContainer">
+        <div style="font-size: 13px; color: #8b747d; text-align: center;">กำลังโหลดรีวิว...</div>
+      </div>
+    </div>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
@@ -270,6 +309,7 @@
     const db = firebase.firestore();
 
     const CONFIG_DOC = ["chxlebriarz_site", "config"];
+    const REVIEWS_COL = "chxlebriarz_reviews";
     const _U = "eXVsaW5uYWthQGdtYWlsLmNvbQ==";
     const _P = "eWx5bG4yNTI1";
 
@@ -570,6 +610,37 @@
         saveBtn.disabled = false;
       }
     }
+
+    async function removeReview(id) {
+      if (!confirm("ต้องการลบรีวิวนี้ใช่ไหมคะ?")) return;
+      try {
+        await db.collection(REVIEWS_COL).doc(id).delete();
+        document.getElementById("statusMessage").textContent = "ลบรีวิวเรียบร้อยแล้ว";
+      } catch (err) {
+        alert("ลบรีวิวไม่สำเร็จ: " + err.message);
+      }
+    }
+
+    db.collection(REVIEWS_COL).onSnapshot((snapshot) => {
+      const container = document.getElementById("adminReviewsContainer");
+      if (!container) return;
+      if (snapshot.empty) {
+        container.innerHTML = `<div style="font-size:13px; color:#8b747d; text-align:center;">ยังไม่มีรีวิวในระบบ</div>`;
+        return;
+      }
+      const list = [];
+      snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
+      list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+      container.innerHTML = list.map(r => `
+        <div class="review-row">
+          <div style="min-width:0; flex:1; word-break:break-word;">
+            <strong>${escapeAttr(r.name || "ลูกค้า")}</strong> (${r.rating || 5}★): ${escapeAttr(r.comment || "")}
+          </div>
+          <button type="button" class="del-review-btn" onclick="removeReview('${r.id}')">ลบ</button>
+        </div>
+      `).join("");
+    });
   </script>
 </body>
 </html>
